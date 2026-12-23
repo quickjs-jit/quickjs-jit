@@ -31,7 +31,7 @@ jobs:
         with:
           submodules: true
       - name: Initialize pinned Test262 corpus
-        run: git -C sys/quickjs submodule update --init test262
+        run: git -C sys/quickjs -c submodule.test262.update=checkout submodule update --init --depth 1 test262
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           toolchain: stable
@@ -89,7 +89,7 @@ jobs:
         with:
           submodules: true
       - name: Initialize pinned Test262 corpus
-        run: git -C sys/quickjs submodule update --init test262
+        run: git -C sys/quickjs -c submodule.test262.update=checkout submodule update --init --depth 1 test262
       - name: Build and run pinned QuickJS reference tests
         run: make -C sys/quickjs test
 
@@ -104,7 +104,7 @@ jobs:
         with:
           submodules: true
       - name: Initialize pinned Test262 corpus
-        run: git -C sys/quickjs submodule update --init test262
+        run: git -C sys/quickjs -c submodule.test262.update=checkout submodule update --init --depth 1 test262
       - uses: actions-rust-lang/setup-rust-toolchain@v1
       - run: cargo test -p quickjs-jit-runtime --release --features compiler,test-support --test test262 -- --test-threads=1
 
