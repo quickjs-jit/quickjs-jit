@@ -258,6 +258,7 @@ impl<'js, T> Module<'js, T> {
 impl<'js> Module<'js, Declared> {
     /// Takes a module value that QuickJS returned. The context's module list keeps the definition
     /// alive, so the reference the value holds is released: it would outlive the context.
+    /// The list drops a loaded module that is not resolved yet when another import fails to resolve.
     unsafe fn from_owned_value(ctx: Ctx<'js>, value: qjs::JSValue) -> Result<Self> {
         let ptr = NonNull::new(qjs::JS_VALUE_GET_PTR(value).cast()).ok_or(Error::Unknown)?;
         qjs::JS_FreeValue(ctx.as_ptr(), value);
@@ -296,6 +297,13 @@ impl<'js> Module<'js, Declared> {
 
         let decl = Declarations(m);
         D::declare(&decl)?;
+
+        // A native module imports nothing, so this only marks it as resolved. When an import fails
+        // to resolve, QuickJS frees all modules that are not.
+        unsafe {
+            let value = qjs::JS_MKPTR(qjs::JS_TAG_MODULE, ptr.as_ptr().cast());
+            qjs::JS_ResolveModule(decl.0.ctx.as_ptr(), value);
+        }
 
         Ok(decl.0)
         //Ok(())

@@ -109,6 +109,52 @@ fn for_await_using_needs_an_async_function() {
     );
 }
 
+/// Importing a module again whose cycle failed to resolve frees the modules that are not resolved.
+/// A native module that Rust declared is not one of them.
+#[cfg(feature = "loader")]
+#[test]
+fn native_modules_survive_a_failed_import() {
+    use rquickjs_core::{
+        loader::{BuiltinLoader, BuiltinResolver},
+        module::{Declarations, Exports, ModuleDef},
+        Ctx, Object, Result,
+    };
+
+    struct Native;
+    impl ModuleDef for Native {
+        fn declare(declarations: &Declarations) -> Result<()> {
+            declarations.declare("x")?;
+            Ok(())
+        }
+        fn evaluate<'js>(_: &Ctx<'js>, exports: &Exports<'js>) -> Result<()> {
+            exports.export("x", 1)?;
+            Ok(())
+        }
+    }
+
+    let runtime = Runtime::new().unwrap();
+    runtime.set_loader(
+        BuiltinResolver::default()
+            .with_module("a")
+            .with_module("b")
+            .with_module("native"),
+        BuiltinLoader::default()
+            .with_module("a", "import 'b'; import 'missing';")
+            .with_module("b", "import 'a';"),
+    );
+    let context = Context::full(&runtime).unwrap();
+    context.with(|ctx| {
+        Module::declare_def::<Native, _>(ctx.clone(), "native").unwrap();
+        let import =
+            |name: &str| Module::import(&ctx, name).and_then(|promise| promise.finish::<Object>());
+        assert!(import("a").catch(&ctx).is_err());
+        assert!(import("b").catch(&ctx).is_err());
+        // Looks the module up by name, so that a freed one is missing instead of read.
+        let native = import("native").catch(&ctx).unwrap();
+        assert_eq!(native.get::<_, i32>("x").unwrap(), 1);
+    });
+}
+
 /// The reactions that wait for a top-level await outlive the context and its modules. Without the
 /// fix, only AddressSanitizer notices.
 #[test]

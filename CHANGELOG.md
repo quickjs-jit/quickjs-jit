@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TypedArray::as_bytes` and `as_raw` follow the length of a resizable buffer. They returned `None`
   once it had shrunk, and only the original part once it had grown (#72).
 - Every request queued on an async generator settles once the generator has completed (#72).
+- A module from `Module::declare_def` stays valid when another import fails to resolve (#72).
 
 ### Changed
 
