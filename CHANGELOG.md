@@ -7,10 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## quickjs-jit 0.15.3 - 2026-12-23
+
+### Fixed
+
+- `quickjs-jit-sys` built with the `bindgen` feature links on iOS devices again: the build script
+  strips bindgen's verbatim marker from the `qjsjit_` link names in every form bindgen prints
+  (longbridge/nsh#6802, #64).
+
 ### Performance
 
 - Object literals reuse the shapes of their fields between runs, and a spread into an empty
-  literal copies a plain object in one step. A literal of 8 fields takes about a third of the time.
+  literal copies a plain object in one step. A literal of 8 fields takes about a third of the
+  time (#68).
+- Short leaf functions, such as sort comparators, stay interpreted when the interpreter or a
+  builtin calls them, instead of paying for a native entry on every call (#63).
+- With no compiler built in, an attached JIT turns its probes off at a function's first hot
+  event, so it runs at about the interpreter's speed (#62).
 
 ## quickjs-jit 0.15.2 - 2026-12-18
 
