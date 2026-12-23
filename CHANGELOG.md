@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Fixed
+
+- `arguments` and closures in parameter defaults keep the variables of a suspended generator alive.
+  When the generator was reachable only through its own frame, the garbage collector freed them, and
+  reading one crashed or returned `undefined`.
+
 ## quickjs-jit 0.15.3 - 2026-12-23
 
 ### Fixed
