@@ -96,6 +96,11 @@ fn runner_supports_whole_corpus_edge_cases() {
                 .status()
                 .unwrap();
             assert!(status.success(), "{mode} {filter}");
+            let report: serde_json::Value =
+                serde_json::from_slice(&std::fs::read(&output).unwrap()).unwrap();
+            for case in report["cases"].as_array().unwrap() {
+                assert_eq!(case["status"], "pass", "{mode} {case}");
+            }
         }
     }
 }

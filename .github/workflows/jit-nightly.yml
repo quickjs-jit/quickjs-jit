@@ -75,7 +75,9 @@ jobs:
           assert len(left)==sum(len(reports[('interpreter',i)]['cases']) for i in range(256)), 'duplicate interpreter cases'
           assert len(right)==sum(len(reports[('automatic',i)]['cases']) for i in range(256)), 'duplicate automatic cases'
           assert left==right, 'interpreter/automatic semantic delta'
-          json.dump({'schema_version':1,'shards':256,'variants':len(left),'semantic_delta':0},open('nightly-summary.json','w'))
+          native=sum(c['native']['native_entries']>0 for i in range(256) for c in reports[('automatic',i)]['cases'])
+          assert native, 'automatic mode never entered native code'
+          json.dump({'schema_version':1,'shards':256,'variants':len(left),'semantic_delta':0,'native_variants':native},open('nightly-summary.json','w'))
           PY
       - uses: actions/upload-artifact@v7
         with:
