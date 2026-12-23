@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Performance
+
+- New `young-gc` feature, off by default: cyclic garbage that dies young is collected by walking
+  only the objects made recently, instead of the whole heap.
+
 ## quickjs-jit 0.15.3 - 2026-12-23
 
 ### Fixed

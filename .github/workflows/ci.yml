@@ -223,6 +223,11 @@ jobs:
           --test speculative_numeric
           --test abi
           -- --test-threads=1
+      - name: Run the engine with a young collection at nearly every allocation
+        run: >-
+          cargo test -p quickjs-jit-core --features young-gc-stress
+          --test young_gc
+          --test object_literal_shapes
       - name: Run native JIT ABI, inline recovery, and typed-array guard suites
         run: >-
           cargo test -p quickjs-jit-sys --release --features jit-abi,jit-test-support

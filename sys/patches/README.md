@@ -305,3 +305,22 @@ them. A spread into an empty literal (`{ ...style, color }`) of a plain object
 whose fields are all ordinary enumerable data, without indices or symbols,
 takes the source's shape and copies the values instead of listing its names
 and defining them one by one.
+
+`0042-young-collections.patch` adds, behind `CONFIG_YOUNG_GC` (the `young-gc`
+feature, off by default), collections that look for cycles among the young
+objects only. The cycle collector subtracts the references that come from
+inside a set of objects, and what still has references is alive. That holds for
+any set: a reference from an old object is simply never subtracted, so no write
+barrier is needed. Objects start in `gc_obj_list` and move to `gc_old_list` once
+they outlive two young collections or a full one; two spare bits of the block
+header hold the age. A young collection starts when the net number of new
+objects reaches 10,000, or four times the young objects the last collection
+found alive, so its walk is paid for by what it frees. When fewer than one in
+eight were dead (a large structure is being built) the wait grows fourfold, up
+to a million. The size threshold still starts full collections, and `JS_RunGC`
+stays a full one. An object that is not part of the set can lose its last
+reference while cycles are being freed; it is queued and freed before the
+memory of the dead objects goes, as it can still point to them. A threshold of
+`(size_t)-1` turns off both kinds.
+`young-gc-stress` runs a young collection at nearly every object allocation.
+Without the define the engine behaves as before.

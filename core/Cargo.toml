@@ -113,6 +113,12 @@ dump-read-object = ["rquickjs-sys/dump-read-object"]
 # Disable QuickJS for faster performance
 disable-assertions = ["rquickjs-sys/disable-assertions"]
 
+# Collect the young objects alone between full garbage collections: cyclic
+# garbage that dies young no longer costs a walk over the whole heap
+young-gc = ["rquickjs-sys/young-gc"]
+# Run a young collection at nearly every object allocation, for tests
+young-gc-stress = ["young-gc", "rquickjs-sys/young-gc-stress"]
+
 # Enable compilation tests
 compile-tests = []
 

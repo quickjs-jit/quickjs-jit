@@ -74,6 +74,7 @@ fn copy_patches(destination: &std::path::Path) {
         "0039-float-mod-fast-path.patch",
         "0040-windows-timezone-offset.patch",
         "0041-object-literal-shapes.patch",
+        "0042-young-collections.patch",
     ] {
         fs::copy(source.join(patch), destination.join(patch)).unwrap();
     }
