@@ -155,6 +155,244 @@ fn native_modules_survive_a_failed_import() {
     });
 }
 
+/// Modules from bytecode, `sys` patch `0062`.
+#[cfg(feature = "loader")]
+mod bytecode {
+    use rquickjs_core::{
+        loader::{BuiltinResolver, ImportAttributes, Loader},
+        qjs, CatchResultExt, Context, Ctx, Error, Module, Object, Result, Runtime,
+    };
+
+    #[derive(Clone, Copy)]
+    enum Code {
+        Source(&'static str),
+        /// Loaded as the bytecode of this source.
+        Bytecode(&'static str),
+    }
+    use Code::*;
+
+    /// Loads the listed modules. Others resolve, but fail to load, unless `lenient`.
+    struct Modules {
+        modules: Vec<(&'static str, Code)>,
+        lenient: bool,
+    }
+
+    impl Loader for Modules {
+        fn load<'js>(
+            &mut self,
+            ctx: &Ctx<'js>,
+            name: &str,
+            _: Option<ImportAttributes<'js>>,
+        ) -> Result<Module<'js>> {
+            match self.modules.iter().find(|(listed, _)| *listed == name) {
+                Some((_, Source(source))) => Module::declare(ctx.clone(), name, *source),
+                Some((_, Bytecode(source))) => load(ctx, name, source),
+                None if self.lenient => Module::declare(ctx.clone(), name, ""),
+                None => Err(Error::new_loading(name)),
+            }
+        }
+    }
+
+    fn with_modules<R>(
+        loader: impl Loader + 'static,
+        test: impl for<'js> FnOnce(Ctx<'js>) -> R,
+    ) -> R {
+        let resolver = ["a", "b", "c", "dependency", "loaded", "missing"]
+            .into_iter()
+            .fold(BuiltinResolver::default(), |resolver, name| {
+                resolver.with_module(name)
+            });
+        let runtime = Runtime::new().unwrap();
+        runtime.set_loader(resolver, loader);
+        Context::full(&runtime).unwrap().with(test)
+    }
+
+    /// Compiles `source` in a runtime of its own and loads the bytecode.
+    fn load<'js>(ctx: &Ctx<'js>, name: &str, source: &str) -> Result<Module<'js>> {
+        let lenient = Modules {
+            modules: vec![],
+            lenient: true,
+        };
+        let bytecode = with_modules(lenient, |ctx| {
+            Module::declare(ctx, name, source)
+                .and_then(|module| module.write(Default::default()))
+                .unwrap()
+        });
+        // SAFETY: the bytecode was written by this engine just above.
+        unsafe { Module::load(ctx.clone(), &bytecode) }
+    }
+
+    /// Imports a module and returns its `x`, or the message of the error.
+    fn import_x(ctx: &Ctx<'_>, name: &str) -> std::result::Result<i32, String> {
+        Module::import(ctx, name)
+            .and_then(|promise| promise.finish::<Object>())
+            .and_then(|namespace| namespace.get("x"))
+            .catch(ctx)
+            .map_err(|error| error.to_string())
+    }
+
+    /// Runs `test` in a context with `modules`.
+    fn run(modules: &[(&'static str, Code)], test: impl for<'js> FnOnce(Ctx<'js>)) {
+        let modules = modules.to_vec();
+        with_modules(
+            Modules {
+                modules,
+                lenient: false,
+            },
+            test,
+        );
+    }
+
+    /// `b` is left behind when `a` fails; importing it fails to resolve, and that frees the modules
+    /// that are not resolved.
+    const FAILING_CYCLE: [(&str, Code); 3] = [
+        ("a", Source("import 'b'; import 'missing';")),
+        ("b", Source("import 'a';")),
+        ("dependency", Source("")),
+    ];
+
+    fn fail_to_resolve(ctx: &Ctx<'_>) {
+        import_x(ctx, "a").unwrap_err();
+        import_x(ctx, "b").unwrap_err();
+    }
+
+    #[test]
+    fn loaded_module_survives_a_failed_import() {
+        for keep in [true, false] {
+            run(&FAILING_CYCLE, |ctx| {
+                let source = "import 'dependency'; export const x = 1;";
+                let module = load(&ctx, "loaded", source).unwrap();
+                let module = keep.then_some(module);
+                fail_to_resolve(&ctx);
+                if let Some(module) = module {
+                    assert_eq!(module.name::<String>().unwrap(), "loaded");
+                    let (module, promise) = module.eval().catch(&ctx).unwrap();
+                    promise.finish::<()>().catch(&ctx).unwrap();
+                    assert_eq!(module.get::<_, i32>("x").unwrap(), 1);
+                }
+                assert_eq!(import_x(&ctx, "loaded").unwrap(), 1);
+            });
+        }
+    }
+
+    #[test]
+    fn module_in_a_top_level_await_survives_a_failed_import() {
+        run(&FAILING_CYCLE, |ctx| {
+            let source = "await new Promise((resolve) => { globalThis.resume = resolve; });
+                export const x = 1;";
+            let (module, promise) = load(&ctx, "loaded", source).unwrap().eval().unwrap();
+            fail_to_resolve(&ctx);
+            ctx.eval::<(), _>("resume()").unwrap();
+            promise.finish::<()>().catch(&ctx).unwrap();
+            assert_eq!(module.get::<_, i32>("x").unwrap(), 1);
+        });
+    }
+
+    /// The module that a C library or another foreign loader creates is not resolved.
+    #[test]
+    fn module_from_a_load_function_survives_a_failed_import() {
+        unsafe extern "C" fn init(ctx: *mut qjs::JSContext, module: *mut qjs::JSModuleDef) -> i32 {
+            qjs::JS_SetModuleExport(
+                ctx,
+                module,
+                c"x".as_ptr(),
+                qjs::JS_MKVAL(qjs::JS_TAG_INT, 1),
+            )
+        }
+        unsafe extern "C" fn load(
+            ctx: *mut qjs::JSContext,
+            name: *const qjs::c_char,
+        ) -> *mut qjs::JSModuleDef {
+            let module = qjs::JS_NewCModule(ctx, name, Some(init));
+            qjs::JS_AddModuleExport(ctx, module, c"x".as_ptr());
+            module
+        }
+        run(&FAILING_CYCLE, |ctx| {
+            // SAFETY: `load` returns a new module of the context.
+            unsafe { Module::from_load_fn(ctx.clone(), "loaded", load) }.unwrap();
+            fail_to_resolve(&ctx);
+            assert_eq!(import_x(&ctx, "loaded").unwrap(), 1);
+        });
+    }
+
+    /// `b` is compiled while the imports of `a` are being read.
+    #[test]
+    fn import_cycle() {
+        for b in [Source as fn(_) -> _, Bytecode] {
+            let modules = [
+                (
+                    "a",
+                    Bytecode(
+                        "import { y } from 'b'; import { z } from 'c'; export const x = y + z;",
+                    ),
+                ),
+                ("b", b("import 'a'; export const y = 1;")),
+                ("c", b("import 'a'; import 'b'; export const z = 2;")),
+            ];
+            run(&modules, |ctx| {
+                assert_eq!(import_x(&ctx, "a").unwrap(), 3);
+            });
+        }
+    }
+
+    /// A loader that evaluates a module which imports the one being loaded gets an error.
+    #[test]
+    fn evaluation_during_the_load_of_an_import() {
+        struct Evaluating(Modules);
+        impl Loader for Evaluating {
+            fn load<'js>(
+                &mut self,
+                ctx: &Ctx<'js>,
+                name: &str,
+                attributes: Option<ImportAttributes<'js>>,
+            ) -> Result<Module<'js>> {
+                if name == "b" || name == "c" {
+                    let error = Module::evaluate(ctx.clone(), "importer", "import 'a';")
+                        .catch(ctx)
+                        .unwrap_err();
+                    assert!(error.to_string().contains("still being loaded"), "{error}");
+                }
+                self.0.load(ctx, name, attributes)
+            }
+        }
+        for a in [Source as fn(_) -> _, Bytecode] {
+            let source = "import { y } from 'b'; import { z } from 'c'; export const x = y + z;";
+            let modules = Modules {
+                modules: vec![
+                    ("a", a(source)),
+                    ("b", Source("export const y = 1;")),
+                    ("c", Source("export const z = 2;")),
+                ],
+                lenient: false,
+            };
+            with_modules(Evaluating(modules), |ctx| {
+                assert_eq!(import_x(&ctx, "a").unwrap(), 3);
+            });
+        }
+    }
+
+    /// `b` stays behind when its import `a` fails to load. It must not keep pointing to `a`.
+    #[test]
+    fn import_cycle_that_fails_to_load() {
+        for b in [Source as fn(_) -> _, Bytecode] {
+            let modules = [
+                ("a", Bytecode("import 'b'; import 'missing';")),
+                ("b", b("import 'a'; export const x = 1;")),
+                ("c", Bytecode("import 'b';")),
+            ];
+            run(&modules, |ctx| {
+                for name in ["a", "c", "b", "c", "a"] {
+                    let error = import_x(&ctx, name).unwrap_err();
+                    assert!(error.contains("missing"), "{name}: {error}");
+                }
+                // Loading `c` while only `b` is left behind.
+                let error = load(&ctx, "loaded", "import 'b';").catch(&ctx).unwrap_err();
+                assert!(error.to_string().contains("missing"), "{error}");
+            });
+        }
+    }
+}
+
 /// The reactions that wait for a top-level await outlive the context and its modules. Without the
 /// fix, only AddressSanitizer notices.
 #[test]

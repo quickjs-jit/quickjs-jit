@@ -351,6 +351,16 @@ Two fixes from the same period are left out because they are not memory errors:
 79bfe5a, which limits an object to 2^26 - 1 properties, and 1b519fa, which lets
 serialized objects refer to a RegExp.
 
+`0062-bytecode-module-resolution.patch` makes `JS_ReadObject` resolve a module
+the way compiling its source does. Reading a module already loaded what it
+imports, but never marked it as resolved. The next import that failed to
+resolve freed it with everything else that was not, even while the host held it
+or it waited in a top-level await. A module in an import cycle could also look at
+imports that had not been read yet, and kept a pointer to one that then failed
+to load. The patch also turns two crashes into exceptions: evaluating, from the
+module loader, a module that imports one still being loaded, and running out of
+memory while reading a module. quickjs-ng has the same bugs, as of 664effe.
+
 `0063-young-collections.patch` adds, behind `CONFIG_YOUNG_GC` (the `young-gc`
 feature, off by default), collections that look for cycles among the young
 objects only. The cycle collector subtracts the references that come from

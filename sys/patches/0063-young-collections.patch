@@ -22,7 +22,7 @@ index b8dd716..aef70d8 100644
  {
      return el->next == el;
 diff --git a/quickjs.c b/quickjs.c
-index 904f2fe..5b87b1a 100644
+index 20491ef..d4c70ce 100644
 --- a/quickjs.c
 +++ b/quickjs.c
 @@ -302,7 +302,12 @@ typedef struct JSMallocBlockHeader {
@@ -594,7 +594,7 @@ index 904f2fe..5b87b1a 100644
      js_free_rt(rt, s);
  }
  
-@@ -42399,7 +42657,7 @@ static void free_function_bytecode(JSRuntime *rt, JSFunctionBytecode *b)
+@@ -42413,7 +42671,7 @@ static void free_function_bytecode(JSRuntime *rt, JSFunctionBytecode *b)
      b->jit_pc_boundary_map = NULL;
  #endif
  
