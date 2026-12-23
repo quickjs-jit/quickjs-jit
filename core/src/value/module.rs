@@ -258,11 +258,20 @@ impl<'js, T> Module<'js, T> {
 impl<'js> Module<'js, Declared> {
     /// Takes a module value that QuickJS returned. The context's module list keeps the definition
     /// alive, so the reference the value holds is released: it would outlive the context.
-    /// The list drops a loaded module that is not resolved yet when another import fails to resolve.
     unsafe fn from_owned_value(ctx: Ctx<'js>, value: qjs::JSValue) -> Result<Self> {
         let ptr = NonNull::new(qjs::JS_VALUE_GET_PTR(value).cast()).ok_or(Error::Unknown)?;
         qjs::JS_FreeValue(ctx.as_ptr(), value);
         Ok(Module::from_ptr(ctx, ptr))
+    }
+
+    /// Marks a new native module, which imports nothing, as resolved. When an import fails to
+    /// resolve, QuickJS frees all modules that are not.
+    unsafe fn resolve(&self) -> Result<()> {
+        let value = qjs::JS_MKPTR(qjs::JS_TAG_MODULE, self.ptr.as_ptr().cast());
+        if qjs::JS_ResolveModule(self.ctx.as_ptr(), value) < 0 {
+            return Err(Error::Exception);
+        }
+        Ok(())
     }
 
     /// Declare a module but don't evaluate it.
@@ -298,13 +307,7 @@ impl<'js> Module<'js, Declared> {
         let decl = Declarations(m);
         D::declare(&decl)?;
 
-        // A native module imports nothing, so this only marks it as resolved. When an import fails
-        // to resolve, QuickJS frees all modules that are not.
-        unsafe {
-            let value = qjs::JS_MKPTR(qjs::JS_TAG_MODULE, ptr.as_ptr().cast());
-            qjs::JS_ResolveModule(decl.0.ctx.as_ptr(), value);
-        }
-
+        unsafe { decl.0.resolve()? };
         Ok(decl.0)
         //Ok(())
     }
@@ -379,7 +382,11 @@ impl<'js> Module<'js, Declared> {
         let name = CString::new(name)?;
         let ptr = (load_fn)(ctx.as_ptr(), name.as_ptr().cast());
         let ptr = NonNull::new(ptr).ok_or(Error::Exception)?;
-        unsafe { Ok(Module::from_ptr(ctx, ptr)) }
+        unsafe {
+            let module = Module::from_ptr(ctx, ptr);
+            module.resolve()?;
+            Ok(module)
+        }
     }
 
     /// Evaluate the module.

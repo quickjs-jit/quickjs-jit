@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   once it had shrunk, and only the original part once it had grown (#72).
 - Every request queued on an async generator settles once the generator has completed (#72).
 - A module from `Module::declare_def` stays valid when another import fails to resolve (#72).
+- So does a module from `Module::load` or `Module::from_load_fn`. The engine freed it, even while it
+  waited in a top-level await (#NUM).
+- Bytecode modules that import each other, or source modules that import them back, load. Some of
+  these cycles failed with "Error resolving module" and a garbled name (#NUM).
+- A module loader that evaluates a module importing the one that is being loaded gets an error
+  instead of a crash (#NUM).
 
 ### Changed
 
