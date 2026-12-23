@@ -305,3 +305,12 @@ them. A spread into an empty literal (`{ ...style, color }`) of a plain object
 whose fields are all ordinary enumerable data, without indices or symbols,
 takes the source's shape and copies the values instead of listing its names
 and defining them one by one.
+
+`0043-generator-prologue-captures.patch` is quickjs-ng commit 9520aeb, "Fix
+use-after-free of a generator captured during its prologue". A generator object
+is created only after its function's prologue has run, so the variable
+references the prologue made (mapped `arguments`, closures in parameter
+defaults) held no reference to the generator, and the cycle collector could
+free the variables they still read. They now get that reference when the
+generator object exists. Drop the patch with the next quickjs-ng update that
+contains the commit.
