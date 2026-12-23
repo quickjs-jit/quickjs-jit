@@ -22,10 +22,10 @@ index b8dd716..aef70d8 100644
  {
      return el->next == el;
 diff --git a/quickjs.c b/quickjs.c
-index 1de8db9..aed13b8 100644
+index 904f2fe..5b87b1a 100644
 --- a/quickjs.c
 +++ b/quickjs.c
-@@ -294,7 +294,12 @@ typedef struct JSMallocBlockHeader {
+@@ -302,7 +302,12 @@ typedef struct JSMallocBlockHeader {
      uint8_t  block_size_idx;
      /* GC/refcount header merged into the allocator header:
         the object body keeps only JSGCObjectHeader.link (no ref_count/flags). */
@@ -38,7 +38,7 @@ index 1de8db9..aed13b8 100644
      uint8_t  mark : 1;        /* used by the cycle collector */
      int      ref_count;
      _Alignas(JS_ARENA_ALIGN) uint8_t user_data[];
-@@ -359,6 +364,17 @@ struct JSRuntime {
+@@ -367,6 +372,17 @@ struct JSRuntime {
      /* list of JSGCObjectHeader.link. List of allocated GC objects (used
         by the garbage collector) */
      struct list_head gc_obj_list;
@@ -56,7 +56,7 @@ index 1de8db9..aed13b8 100644
      /* list of JSGCObjectHeader.link. Used during JS_FreeValueRT() */
      struct list_head gc_zero_ref_count_list;
      struct list_head tmp_obj_list; /* used during GC */
-@@ -593,6 +609,19 @@ static inline JSMallocBlockHeader *js_rc(const void *p) {
+@@ -601,6 +617,19 @@ static inline JSMallocBlockHeader *js_rc(const void *p) {
  }
  #define JS_REF_COUNT(p) (js_rc(p)->ref_count)
  #define JS_GC_TYPE(p)   (js_rc(p)->gc_obj_type)
@@ -76,7 +76,7 @@ index 1de8db9..aed13b8 100644
  #define JS_GC_MARK(p)   (js_rc(p)->mark)
  
  /* bigint */
-@@ -1679,9 +1708,26 @@ static JSValue js_call_c_closure(JSContext *ctx, JSValueConst func_obj,
+@@ -1694,9 +1723,26 @@ static JSValue js_call_c_closure(JSContext *ctx, JSValueConst func_obj,
  static JSAtom JS_ValueToAtomInternal(JSContext *ctx, JSValueConst val,
                                       int flags);
  static JSAtom js_symbol_to_atom(JSContext *ctx, JSValueConst val);
@@ -104,7 +104,7 @@ index 1de8db9..aed13b8 100644
  static void js_async_function_free0(JSRuntime *rt, JSAsyncFunctionData *s);
  static JSValue js_instantiate_prototype(JSContext *ctx, JSObject *p, JSAtom atom, void *opaque);
  static JSValue js_module_ns_autoinit(JSContext *ctx, JSObject *p, JSAtom atom,
-@@ -1828,10 +1874,22 @@ static void js_trigger_gc(JSRuntime *rt, size_t size)
+@@ -1843,10 +1889,22 @@ static void js_trigger_gc(JSRuntime *rt, size_t size)
              printf("GC: size=%zd\n", rt->malloc_state.malloc_size);
          }
  #endif
@@ -127,7 +127,7 @@ index 1de8db9..aed13b8 100644
  }
  
  static size_t js_malloc_usable_size_unknown(const void *ptr)
-@@ -2065,6 +2123,9 @@ static void *js_arena_realloc(JSRuntime *rt, void *ptr, size_t size)
+@@ -2080,6 +2138,9 @@ static void *js_arena_realloc(JSRuntime *rt, void *ptr, size_t size)
              /* carry the merged GC/refcount fields to the relocated block */
              JSMallocBlockHeader *nb = container_of(new_ptr, JSMallocBlockHeader, user_data);
              nb->gc_obj_type = b->gc_obj_type;
@@ -137,7 +137,7 @@ index 1de8db9..aed13b8 100644
              nb->mark = b->mark;
              nb->ref_count = b->ref_count;
          }
-@@ -2487,6 +2548,11 @@ JSRuntime *JS_NewRuntime2(const JSMallocFunctions *mf, void *opaque)
+@@ -2502,6 +2563,11 @@ JSRuntime *JS_NewRuntime2(const JSMallocFunctions *mf, void *opaque)
  
      init_list_head(&rt->context_list);
      init_list_head(&rt->gc_obj_list);
@@ -149,7 +149,7 @@ index 1de8db9..aed13b8 100644
      init_list_head(&rt->gc_zero_ref_count_list);
      rt->gc_phase = JS_GC_PHASE_NONE;
  
-@@ -3941,6 +4007,10 @@ void JS_FreeRuntime(JSRuntime *rt)
+@@ -3956,6 +4022,10 @@ void JS_FreeRuntime(JSRuntime *rt)
      init_list_head(&rt->job_list);
  
      JS_RunGC(rt);
@@ -160,7 +160,7 @@ index 1de8db9..aed13b8 100644
  
  #ifdef ENABLE_DUMPS // JS_DUMP_LEAKS
      /* leaking objects */
-@@ -4145,7 +4215,7 @@ JSContext *JS_NewContextRaw(JSRuntime *rt)
+@@ -4160,7 +4230,7 @@ JSContext *JS_NewContextRaw(JSRuntime *rt)
      ctx->class_proto = js_malloc_rt(rt, sizeof(ctx->class_proto[0]) *
                                      rt->class_count);
      if (!ctx->class_proto) {
@@ -169,7 +169,7 @@ index 1de8db9..aed13b8 100644
          js_free_rt(rt, ctx);
          return NULL;
      }
-@@ -4372,7 +4442,7 @@ void JS_FreeContext(JSContext *ctx)
+@@ -4391,7 +4461,7 @@ void JS_FreeContext(JSContext *ctx)
          JSGCObjectHeader *p;
          printf("JSObjects: {\n");
          JS_DumpObjectHeader(ctx->rt);
@@ -178,7 +178,7 @@ index 1de8db9..aed13b8 100644
              p = list_entry(el, JSGCObjectHeader, link);
              JS_DumpGCObject(rt, p);
          }
-@@ -4427,7 +4497,7 @@ void JS_FreeContext(JSContext *ctx)
+@@ -4446,7 +4516,7 @@ void JS_FreeContext(JSContext *ctx)
      js_free_shape_null(ctx->rt, ctx->regexp_result_shape);
  
      list_del(&ctx->link);
@@ -187,7 +187,7 @@ index 1de8db9..aed13b8 100644
      js_free_rt(ctx->rt, ctx);
  }
  
-@@ -7153,7 +7223,7 @@ static void js_free_shape0(JSRuntime *rt, JSShape *sh)
+@@ -7180,7 +7250,7 @@ static void js_free_shape0(JSRuntime *rt, JSShape *sh)
          JS_FreeAtomRT(rt, pr->atom);
          pr++;
      }
@@ -196,7 +196,7 @@ index 1de8db9..aed13b8 100644
      js_free_rt(rt, get_alloc_from_shape(sh));
  }
  
-@@ -7280,12 +7350,15 @@ static no_inline int resize_properties(JSContext *ctx, JSShape **psh,
+@@ -7307,12 +7377,15 @@ static no_inline int resize_properties(JSContext *ctx, JSShape **psh,
          /* copy the shape header, then the properties. Their location relative
             to the struct differs by layout, so copy via get_shape_prop(). */
          memcpy(sh, old_sh, sizeof(JSShape));
@@ -213,7 +213,7 @@ index 1de8db9..aed13b8 100644
          new_hash_mask = new_hash_size - 1;
          sh->prop_hash_mask = new_hash_mask;
          memcpy(get_shape_prop(sh), get_shape_prop(old_sh),
-@@ -7307,11 +7380,11 @@ static no_inline int resize_properties(JSContext *ctx, JSShape **psh,
+@@ -7334,11 +7407,11 @@ static no_inline int resize_properties(JSContext *ctx, JSShape **psh,
                                get_shape_size(new_hash_size, new_size));
          if (unlikely(!sh_alloc)) {
              /* insert again in the GC list */
@@ -227,7 +227,7 @@ index 1de8db9..aed13b8 100644
      }
      *psh = sh;
      QJSJIT_INVALIDATE_SHAPE(sh);
-@@ -7350,12 +7423,15 @@ static int compact_properties(JSContext *ctx, JSObject *p)
+@@ -7377,12 +7450,15 @@ static int compact_properties(JSContext *ctx, JSObject *p)
      list_del(&old_sh->header.link);
      memcpy(sh, old_sh, sizeof(JSShape));
      QJSJIT_INVALIDATE_SHAPE(sh);
@@ -244,7 +244,7 @@ index 1de8db9..aed13b8 100644
  
      /* set the new hash mask before prop_hash_end()/get_shape_prop() are used,
         as their locations depend on it in the merged-header layout */
-@@ -7525,7 +7601,7 @@ static __maybe_unused void JS_DumpShapes(JSRuntime *rt)
+@@ -7552,7 +7628,7 @@ static __maybe_unused void JS_DumpShapes(JSRuntime *rt)
          }
      }
      /* dump non-hashed shapes */
@@ -253,7 +253,7 @@ index 1de8db9..aed13b8 100644
          gp = list_entry(el, JSGCObjectHeader, link);
          if (JS_GC_TYPE(gp) == JS_GC_OBJ_TYPE_JS_OBJECT) {
              p = (JSObject *)gp;
-@@ -8287,7 +8363,7 @@ static void free_var_ref(JSRuntime *rt, JSVarRef *var_ref)
+@@ -8314,7 +8390,7 @@ static void free_var_ref(JSRuntime *rt, JSVarRef *var_ref)
          if (--JS_REF_COUNT(var_ref) == 0) {
              if (var_ref->is_detached) {
                  JS_FreeValueRT(rt, var_ref->value);
@@ -262,7 +262,7 @@ index 1de8db9..aed13b8 100644
              } else {
                  JSStackFrame *sf = var_ref->stack_frame;
                  assert(sf->var_refs[var_ref->var_ref_idx] == var_ref);
-@@ -8296,7 +8372,7 @@ static void free_var_ref(JSRuntime *rt, JSVarRef *var_ref)
+@@ -8323,7 +8399,7 @@ static void free_var_ref(JSRuntime *rt, JSVarRef *var_ref)
                     a counted ref to its coroutine (sf->cur_gc_obj) */
                  if (var_ref->is_coro) {
                      js_release_coro(rt, sf->cur_gc_obj);
@@ -271,7 +271,7 @@ index 1de8db9..aed13b8 100644
                  }
              }
              js_free_rt(rt, var_ref);
-@@ -8492,7 +8568,7 @@ static void free_object(JSRuntime *rt, JSObject *p)
+@@ -8519,7 +8595,7 @@ static void free_object(JSRuntime *rt, JSObject *p)
      p->u.func.var_refs = NULL;
      p->u.func.home_object = NULL;
  
@@ -280,7 +280,7 @@ index 1de8db9..aed13b8 100644
      if (rt->gc_phase == JS_GC_PHASE_REMOVE_CYCLES && JS_REF_COUNT(p) != 0) {
          list_add_tail(&p->header.link, &rt->gc_zero_ref_count_list);
      } else {
-@@ -8575,6 +8651,14 @@ static void js_free_value_rt(JSRuntime *rt, JSValue v)
+@@ -8602,6 +8678,14 @@ static void js_free_value_rt(JSRuntime *rt, JSValue v)
                      free_zero_refcount(rt);
                  }
              }
@@ -295,7 +295,7 @@ index 1de8db9..aed13b8 100644
          }
          break;
      case JS_TAG_MODULE:
-@@ -8620,14 +8704,33 @@ static void add_gc_object(JSRuntime *rt, JSGCObjectHeader *h,
+@@ -8655,14 +8739,33 @@ static void add_gc_object(JSRuntime *rt, JSGCObjectHeader *h,
  {
      JS_GC_MARK(h) = 0;
      JS_GC_TYPE(h) = type;
@@ -330,7 +330,7 @@ index 1de8db9..aed13b8 100644
  void JS_MarkValue(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_func)
  {
      if (JS_VALUE_HAS_REF_COUNT(val)) {
-@@ -8776,7 +8879,52 @@ static void gc_decref_child(JSRuntime *rt, JSGCObjectHeader *p)
+@@ -8811,7 +8914,52 @@ static void gc_decref_child(JSRuntime *rt, JSGCObjectHeader *p)
      }
  }
  
@@ -384,7 +384,7 @@ index 1de8db9..aed13b8 100644
  {
      struct list_head *el, *el1;
      JSGCObjectHeader *p;
-@@ -8789,8 +8937,14 @@ static void gc_decref(JSRuntime *rt)
+@@ -8824,8 +8972,14 @@ static void gc_decref(JSRuntime *rt)
      list_for_each_safe(el, el1, &rt->gc_obj_list) {
          p = list_entry(el, JSGCObjectHeader, link);
          assert(JS_GC_MARK(p) == 0);
@@ -400,7 +400,7 @@ index 1de8db9..aed13b8 100644
          if (JS_REF_COUNT(p) == 0) {
              list_del(&p->link);
              list_add_tail(&p->link, &rt->tmp_obj_list);
-@@ -8798,6 +8952,11 @@ static void gc_decref(JSRuntime *rt)
+@@ -8833,6 +8987,11 @@ static void gc_decref(JSRuntime *rt)
      }
  }
  
@@ -412,7 +412,7 @@ index 1de8db9..aed13b8 100644
  static void gc_scan_incref_child(JSRuntime *rt, JSGCObjectHeader *p)
  {
      JS_REF_COUNT(p)++;
-@@ -8815,8 +8974,10 @@ static void gc_scan_incref_child2(JSRuntime *rt, JSGCObjectHeader *p)
+@@ -8850,8 +9009,10 @@ static void gc_scan_incref_child2(JSRuntime *rt, JSGCObjectHeader *p)
      JS_REF_COUNT(p)++;
  }
  
@@ -424,7 +424,7 @@ index 1de8db9..aed13b8 100644
      struct list_head *el;
      JSGCObjectHeader *p;
  
-@@ -8825,14 +8986,18 @@ static void gc_scan(JSRuntime *rt)
+@@ -8860,14 +9021,18 @@ static void gc_scan(JSRuntime *rt)
          p = list_entry(el, JSGCObjectHeader, link);
          assert(JS_REF_COUNT(p) > 0);
          JS_GC_MARK(p) = 0; /* reset the mark for the next GC call */
@@ -445,7 +445,7 @@ index 1de8db9..aed13b8 100644
  }
  
  static void gc_free_cycles(JSRuntime *rt)
-@@ -8847,8 +9012,18 @@ static void gc_free_cycles(JSRuntime *rt)
+@@ -8882,8 +9047,18 @@ static void gc_free_cycles(JSRuntime *rt)
  
      for(;;) {
          el = rt->tmp_obj_list.next;
@@ -465,7 +465,7 @@ index 1de8db9..aed13b8 100644
          p = list_entry(el, JSGCObjectHeader, link);
          /* Only need to free the GC object associated with JS
             values. The rest will be automatically removed because they
-@@ -8886,17 +9061,100 @@ static void gc_free_cycles(JSRuntime *rt)
+@@ -8921,17 +9096,100 @@ static void gc_free_cycles(JSRuntime *rt)
      init_list_head(&rt->gc_zero_ref_count_list);
  }
  
@@ -567,7 +567,7 @@ index 1de8db9..aed13b8 100644
  }
  
  /* Return false if not an object or if the object has already been
-@@ -9050,7 +9308,7 @@ void JS_ComputeMemoryUsage(JSRuntime *rt, JSMemoryUsage *s)
+@@ -9085,7 +9343,7 @@ void JS_ComputeMemoryUsage(JSRuntime *rt, JSMemoryUsage *s)
          }
      }
  
@@ -576,7 +576,7 @@ index 1de8db9..aed13b8 100644
          JSGCObjectHeader *gp = list_entry(el, JSGCObjectHeader, link);
          JSObject *p;
          JSShape *sh;
-@@ -9316,7 +9574,7 @@ void JS_DumpMemoryUsage(FILE *fp, const JSMemoryUsage *s, JSRuntime *rt)
+@@ -9351,7 +9609,7 @@ void JS_DumpMemoryUsage(FILE *fp, const JSMemoryUsage *s, JSRuntime *rt)
              int obj_classes[JS_CLASS_INIT_COUNT + 1] = { 0 };
              int class_id;
              struct list_head *el;
@@ -585,7 +585,7 @@ index 1de8db9..aed13b8 100644
                  JSGCObjectHeader *gp = list_entry(el, JSGCObjectHeader, link);
                  JSObject *p;
                  if (JS_GC_TYPE(gp) == JS_GC_OBJ_TYPE_JS_OBJECT) {
-@@ -26359,7 +26617,7 @@ static void js_async_function_free0(JSRuntime *rt, JSAsyncFunctionData *s)
+@@ -26419,7 +26677,7 @@ static void js_async_function_free0(JSRuntime *rt, JSAsyncFunctionData *s)
      js_async_function_terminate(rt, s);
      JS_FreeValueRT(rt, s->resolving_funcs[0]);
      JS_FreeValueRT(rt, s->resolving_funcs[1]);
@@ -594,7 +594,7 @@ index 1de8db9..aed13b8 100644
      js_free_rt(rt, s);
  }
  
-@@ -42198,7 +42456,7 @@ static void free_function_bytecode(JSRuntime *rt, JSFunctionBytecode *b)
+@@ -42399,7 +42657,7 @@ static void free_function_bytecode(JSRuntime *rt, JSFunctionBytecode *b)
      b->jit_pc_boundary_map = NULL;
  #endif
  

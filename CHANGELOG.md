@@ -12,6 +12,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New `young-gc` feature, off by default: cyclic garbage that dies young is collected by walking
   only the objects made recently, instead of the whole heap.
 
+### Fixed
+
+- `arguments` and closures in parameter defaults keep the variables of a suspended generator alive.
+  When the generator was reachable only through its own frame, the garbage collector freed them, and
+  reading one crashed or returned `undefined` (#71).
+- Memory errors that scripts could trigger, fixed in quickjs-ng after v0.18.0 (#72): in `Map` and
+  `Set` `clear()`, `FinalizationRegistry.unregister()`, `replace()` with a RegExp that is recompiled
+  meanwhile, long substrings and strings under construction used as property names, re-entered async
+  generators, modules that wait in a top-level await or fail to resolve, functions with more than
+  65535 variables, direct `eval` in a parameter list, `new super()`, and `for (await using ...)`
+  outside an async function. The last two are now syntax errors.
+- `TypedArray::as_bytes` and `as_raw` follow the length of a resizable buffer. They returned `None`
+  once it had shrunk, and only the original part once it had grown (#72).
+- Every request queued on an async generator settles once the generator has completed (#72).
+- A module from `Module::declare_def` stays valid when another import fails to resolve (#72).
+
+### Changed
+
+- `CallSite.getFunction()` returns `undefined` for the body of a module and for the engine's own
+  functions (#72).
+- `quickjs-jit-sys`: a `JS_TAG_MODULE` value is reference counted like any other. `JS_ReadObject`
+  returns one reference to a module, so free it only once (#72).
+
 ## quickjs-jit 0.15.3 - 2026-12-23
 
 ### Fixed

@@ -1,4 +1,4 @@
-//! Young collections (sys patch `0042-young-collections`): cyclic garbage that
+//! Young collections (sys patch `0063-young-collections`): cyclic garbage that
 //! dies young goes without a full collection, and nothing that is still
 //! reachable goes with it.
 #![cfg(feature = "young-gc")]

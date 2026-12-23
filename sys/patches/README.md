@@ -306,7 +306,52 @@ whose fields are all ordinary enumerable data, without indices or symbols,
 takes the source's shape and copies the values instead of listing its names
 and defining them one by one.
 
-`0042-young-collections.patch` adds, behind `CONFIG_YOUNG_GC` (the `young-gc`
+`0043-generator-prologue-captures.patch` is quickjs-ng commit 9520aeb, "Fix
+use-after-free of a generator captured during its prologue". A generator object
+is created only after its function's prologue has run, so the variable
+references the prologue made (mapped `arguments`, closures in parameter
+defaults) held no reference to the generator, and the cycle collector could
+free the variables they still read. They now get that reference when the
+generator object exists. Drop the patch with the next quickjs-ng update that
+contains the commit.
+
+Patches `0044` to `0061` are backports of quickjs-ng fixes made after v0.18.0,
+one upstream commit each, almost all for memory errors that a script can
+trigger. They apply unchanged. Drop each one with the next quickjs-ng update
+that contains its commit. The scripts in `core/tests/quickjs_ng/` are upstream's
+own tests.
+
+| Patch | Commit | What went wrong before |
+| --- | --- | --- |
+| `0044-map-clear-iterator` | b15a5f1 | `clear()` of a Map or Set read a freed record that an iterator had kept |
+| `0045-finalization-unregister` | b3f3934 | `unregister()` read a freed entry when a held value was another entry's target |
+| `0046-module-value-lifetime` | c40c431 | Freeing a context during a top-level await left references to its freed modules |
+| `0047-failed-module-resolution` | a71d444 | A module in an import cycle kept a pointer to one that had failed to resolve |
+| `0048-regexp-delete-recompile` | 3d5cb14 | `replace()` read freed bytecode when `lastIndex` recompiled the RegExp |
+| `0049-string-slice-atoms` | 16ae782 | A long substring used as a key had no terminator, so number parsing read past it |
+| `0050-atom-append-in-place` | 5da8258 | `+=` changed the characters of a string that was a property name |
+| `0051-async-generator-reentry` | af108c8 | A `then` getter could resume an async generator that was still running |
+| `0052-async-generator-queue` | 97251ae | Requests queued behind the first on a completed async generator never settled |
+| `0053-variable-slot-limit` | 1a15283 | A function out of variable slots compiled with index 65535, out of bounds |
+| `0054-captured-variable-limit` | c835951 | The count of captured variables wrapped at 65536 |
+| `0055-eval-closure-variable-limit` | 691775b | The count of variables visible to a direct eval wrapped at 65536 |
+| `0056-eval-in-argument-scope` | 4589fdb | A direct eval in a parameter list without names indexed variable 65534 |
+| `0057-length-tracking-typed-array` | 947ffe4 | The C API reported the old length of a view after its buffer was resized |
+| `0058-callsite-internal-functions` | a13b615 | `CallSite.getFunction()` returned module bodies and engine closures |
+| `0059-clang-asan-arena` | 011bb50 | AddressSanitizer builds with older clang missed errors in small blocks |
+| `0060-new-super-call` | 01df546 | `new super()` compiled to bytecode with one value too few on the stack |
+| `0061-for-await-using-sync` | 010d0fb | `for (await using …)` in a plain function left closures pointing at a dead frame |
+
+`0052` is not a memory error; it completes `0051`, which queues more requests.
+With `0046` a module value counts like any other: `JS_ReadObject` returns one
+reference, and an embedder that takes the definition out of a module value has
+to free the value.
+
+Two fixes from the same period are left out because they are not memory errors:
+79bfe5a, which limits an object to 2^26 - 1 properties, and 1b519fa, which lets
+serialized objects refer to a RegExp.
+
+`0063-young-collections.patch` adds, behind `CONFIG_YOUNG_GC` (the `young-gc`
 feature, off by default), collections that look for cycles among the young
 objects only. The cycle collector subtracts the references that come from
 inside a set of objects, and what still has references is alive. That holds for

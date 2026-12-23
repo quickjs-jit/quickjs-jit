@@ -228,6 +228,8 @@ jobs:
           cargo test -p quickjs-jit-core --features young-gc-stress
           --test young_gc
           --test object_literal_shapes
+          --test generator_prologue_captures
+          --test quickjs_ng
       - name: Run native JIT ABI, inline recovery, and typed-array guard suites
         run: >-
           cargo test -p quickjs-jit-sys --release --features jit-abi,jit-test-support

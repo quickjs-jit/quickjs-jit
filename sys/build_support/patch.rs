@@ -1,7 +1,7 @@
 use std::{fs, io, path::Path};
 
 const QUICKJS_BASELINE_FNV64: u64 = 0x6f297bcd49211283;
-const EXPECTED_PATCHES: [(&str, u64); 38] = [
+const EXPECTED_PATCHES: [(&str, u64); 57] = [
     ("0001-rquickjs-jit.patch", 0xc8e9d9cc9499070e),
     ("0002-runtime-feedback.patch", 0x0a2ad1e40bf9b83f),
     ("0003-element-layout.patch", 0x616c441558e8c87a),
@@ -39,7 +39,26 @@ const EXPECTED_PATCHES: [(&str, u64); 38] = [
     ("0039-float-mod-fast-path.patch", 0xe18d75562a7b97b4),
     ("0040-windows-timezone-offset.patch", 0xaf1ede58f4dd9600),
     ("0041-object-literal-shapes.patch", 0x1f7f2d0d5aed5de1),
-    ("0042-young-collections.patch", 0x10b364ac85f69146),
+    ("0043-generator-prologue-captures.patch", 0xe3376cf37d05c7b2),
+    ("0044-map-clear-iterator.patch", 0x612004d9e10cfd16),
+    ("0045-finalization-unregister.patch", 0xf1a2c79e98827e3d),
+    ("0046-module-value-lifetime.patch", 0x8a704faa4d8b0c9a),
+    ("0047-failed-module-resolution.patch", 0xeda81551e2c6e091),
+    ("0048-regexp-delete-recompile.patch", 0x94d2dd5f16e9b50a),
+    ("0049-string-slice-atoms.patch", 0xd1e5dc1f7baeb49d),
+    ("0050-atom-append-in-place.patch", 0x02c7cd55b7b78cb5),
+    ("0051-async-generator-reentry.patch", 0xb33b37f4d1d23d5a),
+    ("0052-async-generator-queue.patch", 0xa5401817834c660e),
+    ("0053-variable-slot-limit.patch", 0x51d94f7c7f6a7028),
+    ("0054-captured-variable-limit.patch", 0xb25fe8a0bec831cb),
+    ("0055-eval-closure-variable-limit.patch", 0x43ffde6434eafd6d),
+    ("0056-eval-in-argument-scope.patch", 0x0dc816e9546216e3),
+    ("0057-length-tracking-typed-array.patch", 0x4aeb67725cb641dc),
+    ("0058-callsite-internal-functions.patch", 0x3eabfac0ccfb9971),
+    ("0059-clang-asan-arena.patch", 0x8aeda9cd2f7eb7f2),
+    ("0060-new-super-call.patch", 0x17ca0af8cadc3790),
+    ("0061-for-await-using-sync.patch", 0x84898f48ae241a25),
+    ("0063-young-collections.patch", 0xa1c12bb26c8561a6),
 ];
 pub(crate) const BASELINE_FILES: [&str; 19] = [
     "api-test.c",
@@ -63,7 +82,7 @@ pub(crate) const BASELINE_FILES: [&str; 19] = [
     "quickjs.h",
 ];
 const PATCHED_FILE_FINGERPRINTS: [(&str, u64); 21] = [
-    ("api-test.c", 0x5c97a2b2a038bbc0),
+    ("api-test.c", 0x5f48eb3f7205ee8b),
     ("builtin-array-fromasync.h", 0x2836de5ec6f8d06f),
     ("builtin-iterator-zip-keyed.h", 0x2d153c5ee1540ba7),
     ("builtin-iterator-zip.h", 0xb2a502706b047a0a),
@@ -79,7 +98,7 @@ const PATCHED_FILE_FINGERPRINTS: [(&str, u64); 21] = [
     ("list.h", 0xb3095148dbb457f9),
     ("quickjs-atom.h", 0x93cc1e96728583ab),
     ("quickjs-c-atomics.h", 0x490b0f29f6313fc0),
-    ("quickjs.c", 0x3e422ba7e817cc0c),
+    ("quickjs.c", 0x1d5662e319fae2fd),
     ("quickjs-jit.h", 0x2602b4ce99957784),
     ("quickjs-jit-helpers.h", 0x7a0c9a1fbeb20014),
     ("quickjs-opcode.h", 0x3d05cfdf5cf72930),
