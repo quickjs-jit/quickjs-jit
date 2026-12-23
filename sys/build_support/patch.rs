@@ -1,7 +1,7 @@
 use std::{fs, io, path::Path};
 
 const QUICKJS_BASELINE_FNV64: u64 = 0x6f297bcd49211283;
-const EXPECTED_PATCHES: [(&str, u64); 56] = [
+const EXPECTED_PATCHES: [(&str, u64); 57] = [
     ("0001-rquickjs-jit.patch", 0xc8e9d9cc9499070e),
     ("0002-runtime-feedback.patch", 0x0a2ad1e40bf9b83f),
     ("0003-element-layout.patch", 0x616c441558e8c87a),
@@ -58,6 +58,7 @@ const EXPECTED_PATCHES: [(&str, u64); 56] = [
     ("0059-clang-asan-arena.patch", 0x8aeda9cd2f7eb7f2),
     ("0060-new-super-call.patch", 0x17ca0af8cadc3790),
     ("0061-for-await-using-sync.patch", 0x84898f48ae241a25),
+    ("0062-bytecode-module-resolution.patch", 0xb6717782374b86de),
 ];
 pub(crate) const BASELINE_FILES: [&str; 19] = [
     "api-test.c",
@@ -97,7 +98,7 @@ const PATCHED_FILE_FINGERPRINTS: [(&str, u64); 21] = [
     ("list.h", 0xb33770f7b76da3d8),
     ("quickjs-atom.h", 0x93cc1e96728583ab),
     ("quickjs-c-atomics.h", 0x490b0f29f6313fc0),
-    ("quickjs.c", 0xffc624de3aa0fc9b),
+    ("quickjs.c", 0xb4f670ec45acf72e),
     ("quickjs-jit.h", 0x2602b4ce99957784),
     ("quickjs-jit-helpers.h", 0x7a0c9a1fbeb20014),
     ("quickjs-opcode.h", 0x3d05cfdf5cf72930),
