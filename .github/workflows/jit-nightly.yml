@@ -31,7 +31,7 @@ jobs:
         with:
           submodules: true
       - name: Initialize pinned Test262 corpus
-        run: git -C sys/quickjs submodule update --init test262
+        run: git -C sys/quickjs -c submodule.test262.update=checkout submodule update --init --depth 1 test262
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           toolchain: stable
@@ -75,7 +75,9 @@ jobs:
           assert len(left)==sum(len(reports[('interpreter',i)]['cases']) for i in range(256)), 'duplicate interpreter cases'
           assert len(right)==sum(len(reports[('automatic',i)]['cases']) for i in range(256)), 'duplicate automatic cases'
           assert left==right, 'interpreter/automatic semantic delta'
-          json.dump({'schema_version':1,'shards':256,'variants':len(left),'semantic_delta':0},open('nightly-summary.json','w'))
+          native=sum(c['native']['native_entries']>0 for i in range(256) for c in reports[('automatic',i)]['cases'])
+          assert native, 'automatic mode never entered native code'
+          json.dump({'schema_version':1,'shards':256,'variants':len(left),'semantic_delta':0,'native_variants':native},open('nightly-summary.json','w'))
           PY
       - uses: actions/upload-artifact@v7
         with:
@@ -89,7 +91,7 @@ jobs:
         with:
           submodules: true
       - name: Initialize pinned Test262 corpus
-        run: git -C sys/quickjs submodule update --init test262
+        run: git -C sys/quickjs -c submodule.test262.update=checkout submodule update --init --depth 1 test262
       - name: Build and run pinned QuickJS reference tests
         run: make -C sys/quickjs test
 
@@ -104,7 +106,7 @@ jobs:
         with:
           submodules: true
       - name: Initialize pinned Test262 corpus
-        run: git -C sys/quickjs submodule update --init test262
+        run: git -C sys/quickjs -c submodule.test262.update=checkout submodule update --init --depth 1 test262
       - uses: actions-rust-lang/setup-rust-toolchain@v1
       - run: cargo test -p quickjs-jit-runtime --release --features compiler,test-support --test test262 -- --test-threads=1
 
