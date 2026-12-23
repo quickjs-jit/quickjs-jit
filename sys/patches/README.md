@@ -287,3 +287,21 @@ half of the year was off by an hour (longbridge/nsh#6489). It now converts the
 instant with `SystemTimeToTzSpecificLocalTimeEx` and the zone's dynamic rules
 for that year, and falls back to the current bias outside the 1601..30827
 range `SYSTEMTIME` can hold. Drop it when quickjs-ng fixes the `_WIN32` branch.
+
+`0041-object-literal-shapes.patch` lets the objects a literal makes share the
+shapes of their first fields, not only the finished one. Those first shapes
+had no owner once the object moved on, so each `{ a, b, c, d, e, f }` cloned
+the empty shape again and rehashed, extended and relinked it once per field.
+Each context now keeps up to 512 transitions (shape, field, next shape) of
+`OP_define_field` on plain objects whose prototype is the context's
+`Object.prototype`, up to 32 fields, direct mapped by the content hash of the
+shape and the field. A transition is kept only when its slot misses on the same
+one twice in a row, so a literal that runs once keeps nothing and pays one
+failed lookup per field. Only names written in the bytecode get in, never
+computed ones. The cache owns both shapes of a transition: they are shared, so
+the usual copy-on-write protects them, and the GC marks them like the context's
+other shapes. Context destruction and `JS_SetClassProto` for objects release
+them. A spread into an empty literal (`{ ...style, color }`) of a plain object
+whose fields are all ordinary enumerable data, without indices or symbols,
+takes the source's shape and copies the values instead of listing its names
+and defining them one by one.

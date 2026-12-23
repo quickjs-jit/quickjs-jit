@@ -1,7 +1,8 @@
 diff --git a/quickjs.c b/quickjs.c
+index 81f4533..0df751f 100644
 --- a/quickjs.c
 +++ b/quickjs.c
-@@ -29791,7 +29791,8 @@
+@@ -29791,7 +29791,8 @@ static bool is_regexp_allowed(int tok)
  /* XXX: improve speed with early bailout */
  /* XXX: no longer works if regexps are present. Could use previous
     regexp parsing heuristics to handle most cases */
@@ -11,7 +12,7 @@ diff --git a/quickjs.c b/quickjs.c
  {
      char state[256];
      size_t level = 0;
-@@ -29803,10 +29804,14 @@
+@@ -29803,10 +29804,14 @@ static int js_parse_skip_parens_token(JSParseState *s, int *pbits, bool no_line_
      state[level++] = 0;
  
      js_parse_get_pos(s, &pos);
@@ -27,7 +28,7 @@ diff --git a/quickjs.c b/quickjs.c
          case '[':
          case '{':
              if (level >= sizeof(state))
-@@ -29814,7 +29819,8 @@
+@@ -29814,7 +29819,8 @@ static int js_parse_skip_parens_token(JSParseState *s, int *pbits, bool no_line_
              state[level++] = s->token.val;
              break;
          case ')':
@@ -37,7 +38,7 @@ diff --git a/quickjs.c b/quickjs.c
                  goto done;
              break;
          case ']':
-@@ -29831,8 +29837,10 @@
+@@ -29831,8 +29837,10 @@ static int js_parse_skip_parens_token(JSParseState *s, int *pbits, bool no_line_
                  s->got_lf = false;
                  s->last_line_num = s->token.line_num;
                  s->last_col_num = s->token.col_num;
@@ -49,7 +50,7 @@ diff --git a/quickjs.c b/quickjs.c
                  goto handle_template;
              } else if (c != '{') {
                  goto done;
-@@ -29873,22 +29881,47 @@
+@@ -29873,22 +29881,47 @@ static int js_parse_skip_parens_token(JSParseState *s, int *pbits, bool no_line_
              if (is_regexp_allowed(last_tok)) {
                  s->buf_ptr -= tok_len;
                  if (js_parse_regexp(s)) {
@@ -102,19 +103,19 @@ diff --git a/quickjs.c b/quickjs.c
              break;
          }
          if (level <= 1) {
-@@ -29907,6 +29940,11 @@
-     if (js_parse_seek_token(s, &pos))
-         return -1;
+@@ -29909,6 +29942,11 @@ static int js_parse_skip_parens_token(JSParseState *s, int *pbits, bool no_line_
      return tok;
-+}
-+
+ }
+ 
 +static int js_parse_skip_parens_token(JSParseState *s, int *pbits, bool no_line_terminator)
 +{
 +    return js_parse_skip_parens_token_ex(s, pbits, no_line_terminator, false);
- }
- 
++}
++
  static void set_object_name(JSParseState *s, JSAtom name)
-@@ -34327,7 +34365,7 @@
+ {
+     JSFunctionDef *fd = s->cur_func;
+@@ -34327,7 +34365,7 @@ static __exception int js_parse_statement_or_decl(JSParseState *s,
              bits = 0;
              is_async = false;
              if (s->token.val == '(') {
