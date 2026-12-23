@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Performance
+
+- Object literals reuse the shapes of their fields between runs, and a spread into an empty
+  literal copies a plain object in one step. A literal of 8 fields takes about a third of the time.
+
 ## quickjs-jit 0.15.2 - 2026-12-18
 
 ### Fixed

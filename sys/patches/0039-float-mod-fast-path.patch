@@ -1,7 +1,8 @@
 diff --git a/quickjs.c b/quickjs.c
+index 0df751f..3ce4e97 100644
 --- a/quickjs.c
 +++ b/quickjs.c
-@@ -24928,6 +24928,29 @@
+@@ -24928,6 +24928,29 @@ static JSValue JS_CallInternal(JSContext *caller_ctx, JSValueConst func_obj,
                      r = v1 % v2;
                      sp[-2] = js_int32(r);
                      sp--;
