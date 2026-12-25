@@ -94,6 +94,7 @@ fn copy_patches(destination: &std::path::Path) {
         "0060-new-super-call.patch",
         "0061-for-await-using-sync.patch",
         "0062-bytecode-module-resolution.patch",
+        "0063-young-collections.patch",
     ] {
         fs::copy(source.join(patch), destination.join(patch)).unwrap();
     }

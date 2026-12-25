@@ -503,6 +503,8 @@ fn main() {
         "dump-promise",
         "dump-read-object",
         "disable-assertions",
+        "young-gc",
+        "young-gc-stress",
         "jit-abi",
     ];
 
@@ -550,6 +552,15 @@ fn main() {
 
     #[cfg(feature = "disable-assertions")]
     defines.push(("NDEBUG".into(), None));
+
+    #[cfg(feature = "young-gc")]
+    defines.push(("CONFIG_YOUNG_GC".into(), Some("1")));
+    // A young collection at nearly every object allocation, for tests.
+    #[cfg(feature = "young-gc-stress")]
+    {
+        defines.push(("JS_GC_YOUNG_MIN".into(), Some("1")));
+        defines.push(("JS_GC_YOUNG_MAX".into(), Some("1")));
+    }
 
     #[cfg(feature = "jit-abi")]
     defines.push(("CONFIG_JIT_ABI".into(), Some("1")));

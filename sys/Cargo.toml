@@ -90,3 +90,8 @@ dump-read-object = []
 
 # Disable QuickJS assertions for better performance
 disable-assertions = []
+
+# Collect the young objects alone between full garbage collections
+young-gc = []
+# Run a young collection at nearly every object allocation, for tests
+young-gc-stress = ["young-gc"]
