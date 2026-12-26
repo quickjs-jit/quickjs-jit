@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A module loader that evaluates a module importing the one that is being loaded gets an error
   instead of a crash (#73).
 
+- `quickjs-jit-stdlib`: `Buffer.from`, `buffer.copy` and the zlib functions no longer read freed memory when a getter
+  they run detaches their input. They throw.
+- `quickjs-jit-stdlib`: `Buffer.read*` at offset `2 ** 64`, and importing or unwrapping a symmetric
+  JWK whose `alg` is short or not ASCII, throw instead of panicking.
+
 ### Changed
 
 - `CallSite.getFunction()` returns `undefined` for the body of a module and for the engine's own

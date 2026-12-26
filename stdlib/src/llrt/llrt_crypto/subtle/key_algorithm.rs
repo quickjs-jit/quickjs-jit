@@ -1,5 +1,5 @@
 // Vendored from LLRT d9fd873e793c (modules/llrt_crypto/src/subtle/key_algorithm.rs); module paths and
-// feature names adapted by scripts/import-stdlib.py.
+// feature names adapted by scripts/import-stdlib.py, with local patches.
 // Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 #![allow(clippy::uninlined_format_args)]
@@ -1864,21 +1864,19 @@ fn import_symmetric_key<'js>(
             let k: String = get_jwk_required_string(ctx, &object, "k")?;
             let alg: String = get_jwk_required_string(ctx, &object, "alg")?;
 
-            let prefix = &alg[..1];
-
-            match (prefix, _hash) {
+            match (alg.get(..1).unwrap_or_default(), _hash) {
                 //HMAC - HS256, HS512 etc
                 ("H", Some(hash)) => {
-                    if &alg[2..] != hash.as_numeric_str() {
+                    if alg.get(2..) != Some(hash.as_numeric_str()) {
                         return hash_mismatch_error(ctx, hash);
                     }
                 }
                 //AES - A256KW, A256GCM, A256CRT, A512CBC etc
                 ("A", None) => {
                     //extract AES-{suffix}
-                    let aes_variant = &alg[4..];
+                    let aes_variant = alg.get(4..);
 
-                    if !algorithm_name.ends_with(aes_variant) {
+                    if !aes_variant.is_some_and(|variant| algorithm_name.ends_with(variant)) {
                         return algorithm_mismatch_error(ctx, algorithm_name);
                     }
                 }

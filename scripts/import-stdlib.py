@@ -126,6 +126,44 @@ SOURCE_PATCHES = {
          "        if let Some(value) = value.as_int() {\n"
          "            let array_buffer = new_array_buffer(&ctx, length, |bytes| bytes.fill(value as u8))?;\n"
          "            return Buffer::from_array_buffer(&ctx, array_buffer);\n        }\n"),
+        # `Buffer.from`: a getter of "meta" may detach the buffer, so it runs before the
+        # bytes are borrowed.
+        ("            let bytes = ab_bytes.as_bytes(&ctx)?;\n"
+         "            let (start, end) = get_start_end_indexes(bytes.len(), length.0, offset);\n\n"
+         "            //buffers from buffer should be copied\n            if obj\n"
+         "                .get::<_, Option<String>>(PredefinedAtom::Meta)?\n"
+         "                .as_deref()\n                == Some(stringify!(Buffer))\n"
+         "                || encoding.is_some()\n            {\n",
+         "            // Before the bytes are borrowed: a getter may detach the buffer.\n"
+         "            let is_buffer = obj\n"
+         "                .get::<_, Option<String>>(PredefinedAtom::Meta)?\n"
+         "                .as_deref()\n                == Some(stringify!(Buffer));\n"
+         "            let bytes = ab_bytes.as_bytes(&ctx)?;\n"
+         "            let (start, end) = get_start_end_indexes(bytes.len(), length.0, offset);\n\n"
+         "            //buffers from buffer should be copied\n"
+         "            if is_buffer || encoding.is_some() {\n"),
+        # `buffer.copy`: so may a getter of the target's "length" or "byteOffset".
+        ("    let source_bytes = source_bytes.as_bytes(&ctx)?;\n",
+         "    // Before the bytes are borrowed: a getter may detach the buffer.\n"
+         "    let target = target.get_array_buffer()?;\n"
+         "    let source_bytes = source_bytes.as_bytes(&ctx)?;\n"),
+        ("    if let Some((array_buffer, target_byte_length, target_byte_offset)) =\n"
+         "        target.get_array_buffer()?\n    {\n        let target_bytes =\n"
+         "            resolve_view_bytes(&ctx, array_buffer, target_byte_length, target_byte_offset)?;\n\n"
+         "        if target_start",
+         "    if let Some((array_buffer, target_byte_length, target_byte_offset)) = target {\n"
+         "        let target_bytes =\n"
+         "            resolve_view_bytes(&ctx, array_buffer, target_byte_length, target_byte_offset)?;\n\n"
+         "        if target_start"),
+        # `Buffer.read*`: the offset plus the width may wrap.
+        ("    let end = start + (kind.bits() / 8) as usize;\n    if end > target_bytes.len() {\n"
+         "        return Err(Exception::throw_range(\n            ctx,\n"
+         "            \"The value of \\\"offset\\\" is out of range\",\n        ));\n    }\n\n"
+         "    let bytes = &target_bytes[start..end];\n",
+         "    let Some(bytes) = start\n        .checked_add((kind.bits() / 8) as usize)\n"
+         "        .and_then(|end| target_bytes.get(start..end))\n    else {\n"
+         "        return Err(Exception::throw_range(\n            ctx,\n"
+         "            \"The value of \\\"offset\\\" is out of range\",\n        ));\n    };\n"),
         ("    Buffer(vec![0; length]).into_js(&ctx)\n}\n",
          "    Buffer::from_array_buffer(&ctx, new_array_buffer(&ctx, length, |_| {})?)\n}\n"),
         ("    let mut bytes = vec![0; length];\n    let byte_ref_length = byte_ref.len();\n"
@@ -146,6 +184,26 @@ SOURCE_PATCHES = {
          "            return Err(Exception::throw_internal(&ctx, \"Memory allocation failed\"));\n        }\n"
          "        Vec::from_raw_parts(ptr, size, size)\n    };\n    Buffer(bytes).into_js(&ctx)\n",
          "    Buffer::from_array_buffer(&ctx, new_array_buffer(&ctx, size, |_| {})?)\n"),
+    ],
+    # The compressors borrow the input's bytes after they read the options: a getter of
+    # the options may detach the input.
+    **{f"modules/llrt_zlib/src/{name}.rs": [
+        ("    let src = bytes.as_bytes(&ctx)?;\n" + after, ""),
+        ("    let limit = max_output_length(&options)?;\n",
+         "    let limit = max_output_length(&options)?;\n"
+         "    // After the options: a getter of theirs may detach the input.\n"
+         "    let src = bytes.as_bytes(&ctx)?;\n"),
+    ] for name, after in (("brotli", ""), ("zlib", "\n"), ("zstd", "\n"))},
+    # A JWK's `alg` may be shorter than the name it is compared with, or not ASCII.
+    "modules/llrt_crypto/src/subtle/key_algorithm.rs": [
+        ("            let prefix = &alg[..1];\n\n            match (prefix, _hash) {\n",
+         "            match (alg.get(..1).unwrap_or_default(), _hash) {\n"),
+        ("                    if &alg[2..] != hash.as_numeric_str() {\n",
+         "                    if alg.get(2..) != Some(hash.as_numeric_str()) {\n"),
+        ("                    let aes_variant = &alg[4..];\n\n"
+         "                    if !algorithm_name.ends_with(aes_variant) {\n",
+         "                    let aes_variant = alg.get(4..);\n\n"
+         "                    if !aes_variant.is_some_and(|variant| algorithm_name.ends_with(variant)) {\n"),
     ],
     # PBKDF2 runs synchronously on the JS thread, where the VM's interrupt budget
     # cannot stop it: cap its work (iterations x output hash blocks) at 10,000,000,

@@ -317,8 +317,12 @@
     "libs/llrt_utils/src/signals.rs",
     "modules/llrt_buffer/src/buffer.rs",
     "modules/llrt_crypto/src/subtle/derive_bits.rs",
+    "modules/llrt_crypto/src/subtle/key_algorithm.rs",
     "modules/llrt_exceptions/src/lib.rs",
-    "modules/llrt_zlib/src/lib.rs"
+    "modules/llrt_zlib/src/brotli.rs",
+    "modules/llrt_zlib/src/lib.rs",
+    "modules/llrt_zlib/src/zlib.rs",
+    "modules/llrt_zlib/src/zstd.rs"
   ],
   "repository": "https://github.com/awslabs/llrt",
   "revision": "d9fd873e793c6551c5d92b2e31480f3279e3cd8d"

@@ -1,5 +1,5 @@
 // Vendored from LLRT d9fd873e793c (modules/llrt_zlib/src/zlib.rs); module paths and
-// feature names adapted by scripts/import-stdlib.py.
+// feature names adapted by scripts/import-stdlib.py, with local patches.
 // Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 use crate::buffer::Buffer;
@@ -27,8 +27,6 @@ fn zlib_converter<'js>(
     options: Opt<Value<'js>>,
     command: ZlibCommand,
 ) -> Result<Value<'js>> {
-    let src = bytes.as_bytes(&ctx)?;
-
     let mut level = crate::compression::zlib::Compression::default();
     if let Some(options) = options.0.as_ref() {
         if let Some(opt) = options.get_optional("level")? {
@@ -36,6 +34,8 @@ fn zlib_converter<'js>(
         }
     }
     let limit = max_output_length(&options)?;
+    // After the options: a getter of theirs may detach the input.
+    let src = bytes.as_bytes(&ctx)?;
 
     let dst = match command {
         ZlibCommand::Deflate => read_to_end_limited(
