@@ -50,6 +50,9 @@ Local patches (listed in `UPSTREAM.json`):
   blocks, is capped at 10,000,000. HKDF is bounded by its 255-block maximum.
 - A host without LLRT's `DOMException` global gets the creation error thrown instead of
   a panic.
+- `Buffer.from`, `buffer.copy` and the zlib functions borrow their input's bytes only after they have run the
+  getters they read, `Buffer.read*` rejects every offset past the end, and a JWK's `alg` may be any
+  string.
 - zstd is optional; signals have a fallback off Unix and Windows (WebAssembly).
 
 The LLRT code is licensed under the Apache License 2.0 (`LICENSE-APACHE`, `NOTICE`).

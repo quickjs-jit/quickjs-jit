@@ -191,3 +191,74 @@ async fn pbkdf2_work_is_capped() {
         })
         .await;
 }
+
+/// JS that runs while a function reads its arguments may detach the bytes it
+/// works on, and numbers and names from outside may be any: an exception, not
+/// freed memory or a panic.
+#[tokio::test]
+async fn hostile_arguments_throw() {
+    let runtime = rquickjs::AsyncRuntime::new().unwrap();
+    runtime
+        .set_loader(stdlib::resolver(), stdlib::loader())
+        .await;
+    let context = rquickjs::AsyncContext::full(&runtime).await.unwrap();
+    context.async_with(async |ctx| {
+        stdlib::init(&ctx).unwrap();
+        Module::evaluate(ctx.clone(), "hostile", r#"
+            import * as zlib from 'zlib';
+            const thrown = (f) => { try { return `returned ${f()}`; } catch (e) { return String(e.name); } };
+            const same = (what, got, expected) => {
+                if (got !== expected) throw Error(`${what}: ${got}, not ${expected}`);
+            };
+            const filled = () => { const ab = new ArrayBuffer(4096); new Uint8Array(ab).fill(65); return ab; };
+
+            const ab = filled();
+            Object.defineProperty(ab, 'meta', { get() { ab.transfer(); return 'Buffer'; } });
+            same('Buffer.from', thrown(() => Buffer.from(ab)), 'Error');
+            same('Buffer.from a Buffer', Buffer.from(Buffer.from('abc')).toString(), 'abc');
+            same('Buffer.from a range', Buffer.from(new Uint8Array([1, 2, 3]).buffer, 1, 1).join(), '2');
+
+            const source = Buffer.from('abcd'), target = new Uint8Array(4);
+            Object.defineProperty(target, 'byteOffset', { get() { source.buffer.transfer(); return 0; } });
+            same('copy', thrown(() => source.copy(target)), 'Error');
+            same('copied', String(target), '0,0,0,0');
+            same('copy of bytes', [Buffer.from('abcd').copy(new Uint8Array(3), 1), Buffer.from('ab').copy([])].join(), '2,0');
+
+            for (const name of Object.keys(zlib.default).filter((name) => /ompress|flate|zip/.test(name))) {
+                if (!name.endsWith('Sync')) continue;
+                for (const option of ['level', 'maxOutputLength']) {
+                    if (option === 'level' && name.startsWith('brotli')) continue;
+                    const input = filled();
+                    const options = { get [option]() { input.transfer(); return 1; } };
+                    same(`${name} ${option}`, thrown(() => zlib[name](input, options)), 'Error');
+                    const message = await new Promise((resolve) => {
+                        const input = filled();
+                        const options = { get [option]() { input.transfer(); return 1; } };
+                        zlib[name.slice(0, -4)](input, options, (error) => resolve(error?.name));
+                    });
+                    same(`${name.slice(0, -4)} ${option}`, message, 'Error');
+                }
+            }
+
+            for (const width of ['UInt8', 'UInt16LE', 'UInt32BE', 'FloatLE', 'DoubleBE', 'BigInt64LE']) {
+                for (const offset of [2 ** 64, 2 ** 53, 8]) {
+                    same(`read${width} at ${offset}`, thrown(() => Buffer.alloc(8)[`read${width}`](offset)), 'RangeError');
+                }
+            }
+            same('readUInt8', Buffer.from([1, 2]).readUInt8(1), 2);
+
+            const imported = (algorithm, alg, usage) => crypto.subtle
+                .importKey('jwk', { kty: 'oct', k: 'AAAAAAAAAAAAAAAAAAAAAA', alg }, algorithm, true, [usage])
+                .then((key) => key.type, (error) => (error instanceof Error ? 'error' : typeof error));
+            const hmac = { name: 'HMAC', hash: 'SHA-256' };
+            for (const alg of ['', 'é', 'A', 'A12', 'A12é', 'HS256']) {
+                same(`AES ${alg}`, await imported({ name: 'AES-GCM' }, alg, 'encrypt'), 'error');
+            }
+            for (const alg of ['', 'H', 'Hé', 'HS', 'HS512', 'A128GCM']) {
+                same(`HMAC ${alg}`, await imported(hmac, alg, 'sign'), 'error');
+            }
+            same('AES', await imported({ name: 'AES-GCM' }, 'A128GCM', 'encrypt'), 'secret');
+            same('HMAC', await imported(hmac, 'HS256', 'sign'), 'secret');
+        "#).unwrap().into_future::<()>().await.catch(&ctx).unwrap();
+    }).await;
+}

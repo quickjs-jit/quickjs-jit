@@ -316,16 +316,16 @@ fn from<'js>(
 
     if let Some(obj) = value.as_object() {
         if let Some(ab_bytes) = ObjectBytes::from_array_buffer(obj)? {
+            // Before the bytes are borrowed: a getter may detach the buffer.
+            let is_buffer = obj
+                .get::<_, Option<String>>(PredefinedAtom::Meta)?
+                .as_deref()
+                == Some(stringify!(Buffer));
             let bytes = ab_bytes.as_bytes(&ctx)?;
             let (start, end) = get_start_end_indexes(bytes.len(), length.0, offset);
 
             //buffers from buffer should be copied
-            if obj
-                .get::<_, Option<String>>(PredefinedAtom::Meta)?
-                .as_deref()
-                == Some(stringify!(Buffer))
-                || encoding.is_some()
-            {
+            if is_buffer || encoding.is_some() {
                 let bytes = bytes.into();
                 return Buffer::from_encoding(&ctx, bytes, encoding)?.into_js(&ctx);
             } else {
@@ -381,6 +381,8 @@ fn copy<'js>(
     let source_end = args_iter.next().unwrap_or_else(|| this.0.len());
 
     let source_bytes = ObjectBytes::from(&ctx, this.0.as_inner())?;
+    // Before the bytes are borrowed: a getter may detach the buffer.
+    let target = target.get_array_buffer()?;
     let source_bytes = source_bytes.as_bytes(&ctx)?;
 
     if source_start > source_bytes.len() {
@@ -399,9 +401,7 @@ fn copy<'js>(
         return Ok(copyable_length);
     }
 
-    if let Some((array_buffer, target_byte_length, target_byte_offset)) =
-        target.get_array_buffer()?
-    {
+    if let Some((array_buffer, target_byte_length, target_byte_offset)) = target {
         let target_bytes =
             resolve_view_bytes(&ctx, array_buffer, target_byte_length, target_byte_offset)?;
 
@@ -767,15 +767,15 @@ fn read_buf<'js>(
 
     // Enforce the bounds
     let start = offset.0.unwrap_or_default();
-    let end = start + (kind.bits() / 8) as usize;
-    if end > target_bytes.len() {
+    let Some(bytes) = start
+        .checked_add((kind.bits() / 8) as usize)
+        .and_then(|end| target_bytes.get(start..end))
+    else {
         return Err(Exception::throw_range(
             ctx,
             "The value of \"offset\" is out of range",
         ));
-    }
-
-    let bytes = &target_bytes[start..end];
+    };
 
     let value = match kind {
         NumberKind::BigInt => {
